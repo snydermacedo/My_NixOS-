@@ -1,0 +1,123 @@
+{ config, pkgs, ... }:
+
+{
+  imports =
+    [ # Include the results of the hardware scan.
+      ./hardware-configuration.nix
+    ];
+
+  # Bootloader
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.efi.canTouchEfiVariables = true;
+
+  # Kernel LTS estável (necessário para compatibilidade com o driver Nvidia 470xx)
+  boot.kernelPackages = pkgs.linuxPackages;
+
+  # Rede e Hostname
+  networking.hostName = "nixos";
+  networking.networkmanager.enable = true;
+
+  # Fuso horário e Idioma
+  time.timeZone = "America/Porto_Velho";
+  i18n.defaultLocale = "pt_PT.UTF-8";
+
+  i18n.extraLocaleSettings = {
+    LC_ADDRESS = "pt_BR.UTF-8";
+    LC_IDENTIFICATION = "pt_BR.UTF-8";
+    LC_MEASUREMENT = "pt_BR.UTF-8";
+    LC_MONETARY = "pt_BR.UTF-8";
+    LC_NAME = "pt_BR.UTF-8";
+    LC_NUMERIC = "pt_BR.UTF-8";
+    LC_PAPER = "pt_BR.UTF-8";
+    LC_TELEPHONE = "pt_BR.UTF-8";
+    LC_TIME = "pt_BR.UTF-8";
+  };
+
+  # Sistema de Janelas e Ambientes Gráficos (KDE Plasma 6 + i3wm)
+  services.xserver.enable = true;
+  services.displayManager.sddm.enable = true;
+  services.desktopManager.plasma6.enable = true;
+
+  services.xserver.windowManager.i3 = {
+    enable = true;
+    extraPackages = with pkgs; [
+      dmenu
+      i3status
+      i3lock
+    ];
+  };
+
+  # Layout de Teclado
+  services.xserver.xkb = {
+    layout = "br";
+    variant = "";
+  };
+  console.keyMap = "br-abnt2";
+
+  # Impressão e Áudio (PipeWire)
+  services.printing.enable = true;
+  services.pulseaudio.enable = false;
+  security.rtkit.enable = true;
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+  };
+
+  # Otimização de Memória (Swap comprimida em RAM)
+  zramSwap.enable = true;
+
+  # Conta de Usuário
+  users.users."snyder" = {
+    isNormalUser = true;
+    description = "snyder";
+    extraGroups = [ "networkmanager" "wheel" ];
+    packages = with pkgs; [
+      kdePackages.kate
+    ];
+  };
+
+  # Flatpak e Navegador
+  services.flatpak.enable = true;
+  programs.firefox.enable = true;
+
+  # Permissões Unfree e Licença Nvidia
+  nixpkgs.config.allowUnfree = true;
+  nixpkgs.config.nvidia.acceptLicense = true;
+
+  # Pacotes do Sistema
+  environment.systemPackages = with pkgs; [
+    neovim
+    wget
+    btop
+    pciutils
+    nvtopPackages.nvidia
+  ];
+
+  # Configuração da Placa de Vídeo (Intel HD 5500 + Nvidia GeForce 930M)
+  services.xserver.videoDrivers = [ "nvidia" ];
+
+  hardware.nvidia = {
+    modesetting.enable = true;
+    powerManagement.enable = false;
+    powerManagement.finegrained = false;
+    nvidiaSettings = true;
+
+    # Driver legado obrigatório para a série GeForce 900M
+    package = config.boot.kernelPackages.nvidiaPackages.legacy_470;
+
+    prime = {
+      offload = {
+        enable = true;
+        enableOffloadCmd = true;
+      };
+
+      # Endereços PCI do Asus X555LF
+      intelBusId = "PCI:0:2:0";
+      nvidiaBusId = "PCI:4:0:0";
+    };
+  };
+
+  system.stateVersion = "26.05";
+}
